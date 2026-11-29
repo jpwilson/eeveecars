@@ -36,7 +36,10 @@ const API_BASE = (process.env.EV_API_BASE || "https://ev-backend-three.vercel.ap
 const CANONICAL_HOST = "https://www.evlineup.org";
 const SITE_NAME = "EV Lineup";
 
-let templateCache = null; // per-lambda-instance cache of index.html
+// Per-lambda-instance cache of the SPA shell. Only a shell that belongs to THIS
+// deployment is kept for the life of the instance (see getTemplate).
+let templateCache = null;
+let unverifiedShell = null; // { html, at }: a shell we could not tie to a build, kept briefly
 
 async function fetchWithTimeout(url, ms = 6000) {
   const ctl = new AbortController();
@@ -56,24 +59,71 @@ async function fetchWithTimeout(url, ms = 6000) {
 // if it really is our shell, and fall back to the canonical domain.
 const SHELL_MARK = '<div id="root"></div>';
 
+// Every build stamps its shell with <meta name="evl-build" content="<commit>">
+// (vite.config.ts). A function instance can start while the public domain still
+// points at the previous deployment; the shell it would fetch then names script
+// files that stop existing a moment later, and caching it broke every prerendered
+// page until the instance was recycled. So a shell is only trusted, and only
+// cached for the life of the instance, when its build id is this deployment's.
+const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA || "";
+const IS_PRODUCTION = process.env.VERCEL_ENV === "production";
+const UNVERIFIED_TTL_MS = 60 * 1000;
+
+function shellBuildId(html) {
+  const m = /<meta name="evl-build" content="([^"]*)"/.exec(html);
+  return m ? m[1] : "";
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The SPA shell and whether it belongs to this deployment:
+ *   "own"        its build id is ours; cached for the life of the instance
+ *   "unverified" no build id to compare (local runs, or the id is not exposed); cached for a minute
+ *   "other"      a different deployment's shell; never cached, and the page built on it
+ *                must not be cached either (the handler sends no-store)
+ */
 async function getTemplate(req) {
-  if (templateCache) return templateCache;
+  if (templateCache) return { html: templateCache, shell: "own" };
+  if (unverifiedShell && Date.now() - unverifiedShell.at < UNVERIFIED_TTL_MS) {
+    return { html: unverifiedShell.html, shell: "unverified" };
+  }
   const h = (req && req.headers) || {};
   const fwd = String(h["x-forwarded-host"] || "").split(",")[0].trim();
   const hosts = [...new Set([fwd, h.host, "www.evlineup.org"].filter(Boolean))];
-  for (const host of hosts) {
-    try {
-      const res = await fetchWithTimeout(`https://${host}/app.html`);
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (text.includes(SHELL_MARK)) {
-        templateCache = text;
-        return text;
+  // In production, a shell from another deployment means the domain has not switched
+  // to this deployment yet: wait a moment and look again, up to three times.
+  const attempts = IS_PRODUCTION && BUILD_ID ? 3 : 1;
+  let other = null;
+  let otherHasId = false;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    if (attempt > 0) await sleep(800);
+    for (const host of hosts) {
+      try {
+        const res = await fetchWithTimeout(`https://${host}/app.html`);
+        if (!res.ok) continue;
+        const text = await res.text();
+        if (!text.includes(SHELL_MARK)) continue;
+        if (!BUILD_ID) {
+          unverifiedShell = { html: text, at: Date.now() };
+          return { html: text, shell: "unverified" };
+        }
+        const id = shellBuildId(text);
+        if (id === BUILD_ID) {
+          templateCache = text;
+          return { html: text, shell: "own" };
+        }
+        other = text;
+        otherHasId = Boolean(id);
+      } catch (e) {
+        // try the next host
       }
-    } catch (e) {
-      // try the next host
     }
+    // Only a shell stamped by a different build is worth waiting out; one with no
+    // stamp at all will not change by waiting.
+    if (!other || !otherHasId) break;
   }
+  if (other) return { html: other, shell: "other" };
   throw new Error("template fetch failed");
 }
 
@@ -2142,8 +2192,11 @@ export default async function handler(req, res) {
   const q = req.query || {};
   const { page, slug } = q;
   let template;
+  let shell = "unverified";
   try {
-    template = await getTemplate(req);
+    const t = await getTemplate(req);
+    template = t.html;
+    shell = t.shell;
   } catch (e) {
     // Can't even get the shell — minimal hard fallback
     res.status(200).setHeader("Content-Type", "text/html").send("<!DOCTYPE html><html><body>EV Lineup</body></html>");
@@ -2246,13 +2299,16 @@ export default async function handler(req, res) {
 
   res.status(status).setHeader("Content-Type", "text/html; charset=utf-8");
   if (retryAfter) res.setHeader("Retry-After", "300");
+  // Which shell this page was built on: own | unverified | other (see getTemplate).
+  res.setHeader("X-EVL-Shell", shell);
   res
     .setHeader(
       "Cache-Control",
-      built
-        ? "public, s-maxage=3600, stale-while-revalidate=86400"
-        : status === 503
+      // A page built on another deployment's shell must not be kept by the CDN.
+      shell === "other" || status === 503
         ? "no-store"
+        : built
+        ? "public, s-maxage=3600, stale-while-revalidate=86400"
         : "public, s-maxage=60"
     )
     .send(html);
