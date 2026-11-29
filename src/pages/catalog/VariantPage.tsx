@@ -142,7 +142,15 @@ export default function VariantPage() {
         </GlassCard>
 
         <DefunctBanner make={make} />
-        <BuyBlock page="variant" displayName={modelName} model={model} make={make} trims={[v]} preferredMarket="US" />
+        <BuyBlock
+          page="variant"
+          displayName={modelName}
+          model={model}
+          make={make}
+          trims={[v]}
+          preferredMarket="US"
+          modelKey={model.path.replace(/^\/make\//, "")}
+        />
 
         <GlassCard as="section">
           <Heading as="h2" size="md" mb={3}>

@@ -357,6 +357,7 @@ export default function ModelPage() {
         <DefunctBanner make={data.make} />
         <BuyBlock
           page="model"
+          modelKey={data.model.key}
           displayName={name}
           model={data.model}
           make={data.make}

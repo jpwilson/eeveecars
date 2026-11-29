@@ -235,6 +235,11 @@ function CatalogBestList({ data }: { data: CatalogBestResponse }) {
               {data.rule}
             </Text>
           )}
+          {ranked > items.length && (
+            <Text mt={2} fontSize="sm" color={sub}>
+              Showing the top {items.length} of {ranked} ranked.
+            </Text>
+          )}
         </GlassCard>
 
         <VStack spacing={3} align="stretch">

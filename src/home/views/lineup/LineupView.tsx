@@ -28,27 +28,33 @@ import {
   Select,
 } from "@chakra-ui/react";
 import { FaThList, FaTh } from "react-icons/fa";
-import { Link as RouterLink } from "react-router-dom";
-import NavBar from "../components/NavBar";
-import CarGrid from "../components/CarGrid";
-import CarTable from "../components/CarTable";
-import ManufacturerList from "../components/ManufacturerList";
-import { useState } from "react";
-import { CatalogMakeSummary } from "../types/catalog";
-import { HOME_MARKETS } from "../hooks/useHomeCars";
-import MakeLogo from "../components/catalog/MakeLogo";
-import FeatureSelector, { formatBucketLabel } from "../components/FeatureSelector";
-import SortSelector from "../components/SortSelector";
-import { SortOption } from "../types/types";
-import { SelectedFeature } from "../hooks/useCars";
-import { useCompare } from "../contexts/CompareContext";
-import CompareBar from "../components/CompareBar";
-import ComparisonModal from "../components/ComparisonModal";
-import NewsTicker from "../components/NewsTicker";
-import FeaturedRow from "../components/FeaturedRow";
-import { track } from "../utils/analytics";
+import CarGrid from "../../../components/CarGrid";
+import CarTable from "../../../components/CarTable";
+import ManufacturerList from "../../../components/ManufacturerList";
+import SearchInput from "../../../components/SearchInput";
+import { useEffect, useRef, useState } from "react";
+import { CatalogMakeSummary } from "../../../types/catalog";
+import useHomeCars, { HOME_MARKETS } from "../../../hooks/useHomeCars";
+import MakeLogo from "../../../components/catalog/MakeLogo";
+import FeatureSelector, { formatBucketLabel } from "../../../components/FeatureSelector";
+import SortSelector from "../../../components/SortSelector";
+import { SortOption } from "../../../types/types";
+import { Car, SelectedFeature } from "../../../hooks/useCars";
+import { useCompare } from "../../../contexts/CompareContext";
+import CompareBar from "../../../components/CompareBar";
+import ComparisonModal from "../../../components/ComparisonModal";
+import NewsTicker from "../../../components/NewsTicker";
+import FeaturedRow from "../../../components/FeaturedRow";
+import { track } from "../../../utils/analytics";
+import { HomeCardLink, useHomeSearchTracking, useHomeTrack, useHomeViewReady } from "../../kit";
 
-function HomePage() {
+/**
+ * The Lineup home view: today's home page (grid / table, filters, market picker, brand
+ * sidebar, compare). Moved from src/pages/HomePage.tsx unchanged in behaviour; the search
+ * box moved from the NavBar into its own toolbar, and its links and events carry
+ * `view: "lineup"` (home_card_clicked, filter_used, home_search_used, home_compare_used).
+ */
+function LineupView() {
   const [selectedMake, setSelectedMake] = useState<CatalogMakeSummary | null>(null);
   // Headline market for prices / ranges (US by default; "" = all markets)
   const [market, setMarket] = useState("US");
@@ -62,7 +68,8 @@ function HomePage() {
     direction: "asc",
   });
 
-  const { isCompareMode, toggleCompareMode } = useCompare();
+  const { isCompareMode, toggleCompareMode, selectedCars, isCompareModalOpen } = useCompare();
+  const homeTrack = useHomeTrack();
 
   // Brands drawer for mobile
   const {
@@ -86,12 +93,13 @@ function HomePage() {
   const heroBgOpacity = useColorModeValue(0.04, 0.06);
 
   const handleMobileSelectMake = (make: CatalogMakeSummary | null) => {
-    setSelectedMake(make);
+    selectMake(make);
     onBrandsClose();
   };
 
   const handleSortChange = (option: SortOption) => {
     setSortOption(option);
+    filterUsed("sort", `${option.field}_${option.direction}`);
   };
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -100,37 +108,85 @@ function HomePage() {
     setSearchTerm(text);
   };
 
+  // What the grid / table show (same filters, same cached query), for result counts.
+  const results = useHomeCars(market, selectedMake, selectedFeatures, searchTerm, showDiscontinuedCars, showComingSoonCars);
+  const resultCount = results.isLoading ? null : results.data.length;
+  useHomeViewReady(!results.isLoading);
+
+  // filter_used goes out once the filter has applied, with the number of cars shown.
+  const pendingFilter = useRef<{ filter: string; value: string | number | boolean | null; extra?: Record<string, unknown> } | null>(null);
+  const filterUsed = (filter: string, value: string | number | boolean | null, extra?: Record<string, unknown>) => {
+    pendingFilter.current = { filter, value, extra };
+  };
+  useEffect(() => {
+    const p = pendingFilter.current;
+    if (!p || resultCount === null) return;
+    pendingFilter.current = null;
+    homeTrack.filter(p.filter, p.value, resultCount, p.extra);
+  });
+
+  const reportSearch = useHomeSearchTracking();
+  useEffect(() => {
+    if (resultCount !== null) reportSearch(searchTerm, resultCount);
+  }, [searchTerm, resultCount, reportSearch]);
+
+  // home_compare_used: cars added / removed while compare mode is on, and opening the table.
+  const prevCompare = useRef({ count: selectedCars.length, open: isCompareModalOpen });
+  useEffect(() => {
+    const prev = prevCompare.current;
+    prevCompare.current = { count: selectedCars.length, open: isCompareModalOpen };
+    if (isCompareMode && selectedCars.length > prev.count) homeTrack.compare("add", selectedCars.length);
+    else if (isCompareMode && selectedCars.length < prev.count) homeTrack.compare("remove", selectedCars.length);
+    if (isCompareModalOpen && !prev.open) homeTrack.compare("open", selectedCars.length);
+  }, [selectedCars.length, isCompareModalOpen, isCompareMode, homeTrack]);
+
+  const openCard = (section: string) => (car: Car, position: number) =>
+    homeTrack.cardClick({
+      section,
+      position,
+      model_key: car.catalog?.key ?? null,
+      target: "model",
+      cta: "card",
+    });
+
+  const selectMake = (make: CatalogMakeSummary | null) => {
+    setSelectedMake(make);
+    filterUsed("make", make?.slug ?? "all");
+  };
+  const toggleDiscontinued = (show: boolean) => {
+    setShowDiscontinuedCars(show);
+    filterUsed("show_discontinued", show);
+  };
+  const toggleComingSoon = (show: boolean) => {
+    setShowComingSoonCars(show);
+    filterUsed("show_coming_soon", show);
+  };
+
   const handleToggleFeature = (
     featureName: string,
     bucketName: string,
     carIds: number[]
   ) => {
-    setSelectedFeatures((prev) => {
-      const exists = prev.some(
-        (f) => f.featureName === featureName && f.bucketName === bucketName
+    const exists = selectedFeatures.some((f) => f.featureName === featureName && f.bucketName === bucketName);
+    if (exists) {
+      filterUsed(featureName, bucketName, { action: "remove", feature: featureName, bucket: bucketName });
+      setSelectedFeatures((prev) =>
+        prev.filter((f) => !(f.featureName === featureName && f.bucketName === bucketName))
       );
-      if (exists) {
-        track("filter_used", {
-          action: "remove",
-          feature: featureName,
-          bucket: bucketName,
-        });
-        return prev.filter(
-          (f) => !(f.featureName === featureName && f.bucketName === bucketName)
-        );
-      }
-      if (prev.length >= 6) return prev;
-      track("filter_used", {
-        action: "add",
-        feature: featureName,
-        bucket: bucketName,
-        matching_cars: carIds.length,
-      });
-      return [...prev, { featureName, bucketName, carIds }];
+      return;
+    }
+    if (selectedFeatures.length >= 6) return;
+    filterUsed(featureName, bucketName, {
+      action: "add",
+      feature: featureName,
+      bucket: bucketName,
+      matching_cars: carIds.length,
     });
+    setSelectedFeatures((prev) => [...prev, { featureName, bucketName, carIds }]);
   };
 
   const handleRemoveFeature = (featureName: string, bucketName: string) => {
+    filterUsed(featureName, bucketName, { action: "remove", feature: featureName, bucket: bucketName });
     setSelectedFeatures((prev) =>
       prev.filter(
         (f) => !(f.featureName === featureName && f.bucketName === bucketName)
@@ -176,7 +232,6 @@ function HomePage() {
       </Box>
 
       <Box position="relative" zIndex={1}>
-        <NavBar onSearch={handleSearch} />
         <NewsTicker />
 
         <Grid
@@ -211,12 +266,12 @@ function HomePage() {
             >
               <ManufacturerList
                 selectedMake={selectedMake}
-                onSelectMake={setSelectedMake}
+                onSelectMake={selectMake}
                 showDarkModeToggle={true}
                 showDiscontinuedCars={showDiscontinuedCars}
-                onToggleDiscontinuedCars={setShowDiscontinuedCars}
+                onToggleDiscontinuedCars={toggleDiscontinued}
                 showComingSoonCars={showComingSoonCars}
-                onToggleComingSoonCars={setShowComingSoonCars}
+                onToggleComingSoonCars={toggleComingSoon}
               />
             </GridItem>
           </Show>
@@ -234,7 +289,12 @@ function HomePage() {
 
             {/* Featured slot (desktop) — Top Picks / sellable sponsor placement */}
             <Box display={{ base: "none", md: "block" }} mt={4}>
-              <FeaturedRow market={market} />
+              <FeaturedRow market={market} onCardOpen={openCard("top_picks")} />
+            </Box>
+
+            {/* Search (moved here from the NavBar centre) */}
+            <Box mx={{ base: 4, md: 10 }} mt={4} maxW="600px" role="search">
+              <SearchInput onSearch={handleSearch} />
             </Box>
 
             {/* Toolbar — no background card */}
@@ -243,7 +303,7 @@ function HomePage() {
               flexWrap="wrap"
               mx={{ base: 4, md: 10 }}
               mb={5}
-              mt={4}
+              mt={3}
             >
               {/* Brands button - mobile only */}
               <Hide above="lg">
@@ -281,7 +341,7 @@ function HomePage() {
                 onChange={(e) => {
                   setMarket(e.target.value);
                   setSelectedFeatures([]);
-                  track("filter_used", { action: "market", market: e.target.value || "all" });
+                  filterUsed("market", e.target.value || "all", { action: "market", market: e.target.value || "all" });
                 }}
                 aria-label="Market"
                 bg={btnBg}
@@ -307,7 +367,10 @@ function HomePage() {
               {selectedFeatures.length > 0 && (
                 <Button
                   size={buttonSize}
-                  onClick={() => setSelectedFeatures([])}
+                  onClick={() => {
+                  setSelectedFeatures([]);
+                  filterUsed("clear", null);
+                }}
                   bg="transparent"
                   color="orange.500"
                   border="1px solid"
@@ -324,7 +387,7 @@ function HomePage() {
               <Button
                 {...toolbarBtnStyle}
                 onClick={() => {
-                  track("compare_mode_toggled", { enabled: !isCompareMode });
+                  track("compare_mode_toggled", { enabled: !isCompareMode, view: "lineup" });
                   toggleCompareMode();
                 }}
                 bg={isCompareMode ? "green.500" : btnBg}
@@ -353,7 +416,12 @@ function HomePage() {
               <Show above="lg">
                 {selectedMake && (
                   <Box ml="auto">
-                    <RouterLink to={selectedMake.path} style={{ textDecoration: "none" }}>
+                    <HomeCardLink
+                      to={selectedMake.path}
+                      section="brand_link"
+                      target="make"
+                      style={{ textDecoration: "none" }}
+                    >
                       <HStack
                         spacing={2}
                         px={3}
@@ -371,7 +439,7 @@ function HomePage() {
                           {selectedMake.name}
                         </Text>
                       </HStack>
-                    </RouterLink>
+                    </HomeCardLink>
                   </Box>
                 )}
               </Show>
@@ -411,6 +479,7 @@ function HomePage() {
                 searchTerm={searchTerm}
                 showDiscontinuedCars={showDiscontinuedCars}
                 showComingSoonCars={showComingSoonCars}
+                onCardOpen={openCard("grid")}
               />
             ) : (
               <CarTable
@@ -420,6 +489,8 @@ function HomePage() {
                 searchTerm={searchTerm}
                 showDiscontinuedCars={showDiscontinuedCars}
                 showComingSoonCars={showComingSoonCars}
+                onRowOpen={openCard("table")}
+                onSortChange={(v) => filterUsed("table_sort", v)}
               />
             )}
           </GridItem>
@@ -448,9 +519,9 @@ function HomePage() {
               onSelectMake={handleMobileSelectMake}
               showDarkModeToggle={true}
               showDiscontinuedCars={showDiscontinuedCars}
-              onToggleDiscontinuedCars={setShowDiscontinuedCars}
+              onToggleDiscontinuedCars={toggleDiscontinued}
               showComingSoonCars={showComingSoonCars}
-              onToggleComingSoonCars={setShowComingSoonCars}
+              onToggleComingSoonCars={toggleComingSoon}
             />
           </DrawerBody>
         </DrawerContent>
@@ -459,4 +530,4 @@ function HomePage() {
   );
 }
 
-export default HomePage;
+export default LineupView;

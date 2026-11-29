@@ -82,6 +82,23 @@ federal clean vehicle credit (`US_CREDIT` in `api/_seo.js`, mirrored from
 `src/data/buyAssumptions.ts`; `check-seo.mjs` fails if they differ). Payment and
 charging-cost figures are never in crawler HTML or JSON-LD.
 
+### Home views experiment (`/?view=`)
+
+The home page has four views (Lineup, Magazine, Car Finder, Showroom) behind tabs, with a
+sticky random assignment per browser (`src/home/experiment.ts`, `POSTHOG_SETUP.md`). For
+search engines and AI crawlers it is still one page:
+
+* One URL, `/`. A view is chosen with `/?view=lineup|magazine|finder|showroom`; no new
+  paths, no user-agent sniffing. `vercel.json` and `buildHomePage` in `api/prerender.js`
+  are unchanged, so every `?view=` gets the same crawler HTML, title and canonical
+  (`https://www.evlineup.org/`), and no `noindex`.
+* `?view=` is never written into the sitemap, llms.txt, the crawler HTML or any
+  hard-coded link list. The tabs are real `<a href="/?view=x">` links (canonicalised to `/`).
+* Every view renders exactly one `<h1>`; `document.title` stays the home title for all four;
+  the `#seo-content` tail (outside `#root`) stays under every view.
+* `scripts/check-seo.mjs` renders `page=home&view=finder` and asserts the same canonical and
+  title as plain home, one `<h1>` and no `noindex` (not part of the unique-title targets).
+
 No `aggregateRating` anywhere: there are no collected reviews, and inventing
 them risks a manual action. `scripts/check-seo.mjs` fails if one appears.
 
@@ -291,9 +308,10 @@ the live data rather than typed in.
 ```bash
 npm ci
 npm run build          # tsc + vite build (must pass)
-npm run seo:check      # 646 assertions; --no-live to skip the network ones
+npm run seo:check      # 653 assertions; --no-live to skip the network ones
 EV_API_BASE=http://localhost:8011 npm run seo:check   # prerender against a local API
 npm run test:buy       # buy-block math (node --test --experimental-strip-types)
+npm run test:home      # home-views experiment assignment + tokens (and the views' own tests)
 ```
 
 `scripts/check-seo.mjs` reads the built `dist/` output and asserts, for every

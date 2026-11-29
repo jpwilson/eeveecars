@@ -508,6 +508,31 @@ async function checkPrerendered() {
       fail(`${new URLSearchParams(query)}: prerender ran`, e.message);
     }
   }
+  // Home views (`/?view=lineup|magazine|finder|showroom`, SEO.md "Home views experiment"):
+  // the vercel.json rewrite passes `view` through to the prerenderer, which must ignore it.
+  // Same canonical and title as plain `/`, one h1, never noindex. Not a unique-title target.
+  try {
+    const plain = await renderPrerender({ page: "home" });
+    const viewed = await renderPrerender({ page: "home", view: "finder" });
+    const canonicalOf = (h) => h.match(/<link\s+rel="canonical"\s+href="([^"]*)"/)?.[1] ?? null;
+    const titleOf = (h) => h.match(/<title>([\s\S]*?)<\/title>/)?.[1]?.trim() ?? null;
+    expect(viewed.status === 200, "page=home&view=finder: 200", `got ${viewed.status}`);
+    expect(
+      canonicalOf(viewed.html) === `${HOST}/` && canonicalOf(viewed.html) === canonicalOf(plain.html),
+      `page=home&view=finder: canonical is ${HOST}/ (same as plain home)`,
+      canonicalOf(viewed.html)
+    );
+    expect(
+      !!titleOf(viewed.html) && titleOf(viewed.html) === titleOf(plain.html),
+      "page=home&view=finder: same title as plain home",
+      titleOf(viewed.html)
+    );
+    const h1s = (viewed.html.match(/<h1\b/g) || []).length;
+    expect(h1s === 1, "page=home&view=finder: exactly one <h1>", `found ${h1s}`);
+    expect(!/<meta name="robots" content="noindex"/.test(viewed.html), "page=home&view=finder: no noindex");
+  } catch (e) {
+    fail("page=home&view=finder: prerender ran", e.message);
+  }
   for (const t of DEFAULT_TARGETS) {
     let html;
     try {

@@ -1,0 +1,133 @@
+/*
+ * Shared tokens and the few shared pieces of the four home views ("one site, four front
+ * doors"): the green pill button, the figure style, the photo frame, the focus ring.
+ * Values mirror src/home/tokens.ts (tests/home/tokens.test.ts checks) and src/theme.ts.
+ * Light only. Each view's own CSS lives in src/home/views/<name>/<name>.css, every
+ * selector prefixed with its root class (.v-showroom, .v-magazine, .v-finder).
+ */
+:root {
+  --evl-green: #16a34a;
+  --evl-green-ink: #12863d;
+  --evl-green-soft: #e9f6ee;
+  --evl-ink: #0c0f13;
+  --evl-ink-2: #444b55;
+  --evl-muted: #5c636e;
+  --evl-hairline: #e4e4de;
+  --evl-hairline-2: #d3d3cb;
+  --evl-bg: #ffffff;
+  --evl-bg-soft: #f5f5f1;
+  --evl-r-card: 18px;
+  --evl-r-pill: 999px;
+  --evl-gutter: clamp(16px, 4vw, 56px);
+  --evl-max: 1320px;
+  --evl-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --evl-focus: 0 0 0 3px rgba(22, 163, 74, 0.45);
+}
+
+/* Root of a new view (add next to .v-<name>): white page, system sans body text. */
+.evl-view {
+  background: var(--evl-bg);
+  color: var(--evl-ink);
+  font-family: var(--evl-font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+.evl-view *,
+.evl-view *::before,
+.evl-view *::after {
+  box-sizing: border-box;
+}
+.evl-view a:focus-visible,
+.evl-view button:focus-visible,
+.evl-view input:focus-visible,
+.evl-view select:focus-visible {
+  outline: 2px solid var(--evl-green-ink);
+  outline-offset: 2px;
+  box-shadow: var(--evl-focus);
+}
+
+.evl-wrap {
+  max-width: var(--evl-max);
+  margin: 0 auto;
+  padding: 0 var(--evl-gutter);
+}
+
+/* The green pill primary button (white text on the ink green for contrast). */
+.evl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--evl-r-pill);
+  background: var(--evl-green-ink);
+  color: #fff;
+  font: 600 15px/1 var(--evl-font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.evl-btn:hover {
+  background: #0e6930;
+}
+.evl-btn--ghost {
+  background: transparent;
+  color: var(--evl-ink);
+  box-shadow: inset 0 0 0 1px var(--evl-hairline-2);
+}
+.evl-btn--ghost:hover {
+  background: var(--evl-bg-soft);
+}
+
+/* One figure style: tabular number, small unit, grey caption (trim / model year / basis). */
+.evl-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.evl-figure {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.evl-figure__value {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.evl-figure__unit {
+  font-size: 0.6em;
+  font-weight: 600;
+  margin-left: 0.2em;
+  color: var(--evl-ink-2);
+}
+.evl-figure__caption {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--evl-muted);
+}
+
+/* One photo frame: 16:9, 18 px radius (CatalogImage draws the rounded box inside it). */
+.evl-photo {
+  min-width: 0;
+}
+
+/* Suspense fallback: reserves the height so the footer does not jump while a view loads. */
+.evl-view-loading {
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .evl-view *,
+  .evl-view *::before,
+  .evl-view *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

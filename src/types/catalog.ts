@@ -130,6 +130,8 @@ export interface CatalogModelCard extends Headline {
   image: CatalogImageData | null;
   headline_market: string | null;
   variant_count: number | null;
+  /** distinct seat counts of the default version's non-cancelled trims, lowest first; [] = none on file */
+  seats?: number[] | null;
   market_status?: CatalogStatus | null;
 }
 
@@ -406,10 +408,18 @@ export type CompareStatus =
   | "equal"
   | "different"
   | "not_comparable"
+  /** figure on file for only some trims on a side: both values shown, not compared (see `compare.reason`) */
+  | "partial_data"
   | "missing_a"
   | "missing_b"
   | "info"
   | string;
+
+/** Trims the row considers on one side and how many have the figure (number rows). */
+export interface RowCoverage {
+  on_file: number;
+  of: number;
+}
 
 export interface CompareRow {
   key: string;
@@ -427,7 +437,11 @@ export interface CompareRow {
     only_a?: (string | number)[] | null;
     only_b?: (string | number)[] | null;
     basis_unknown?: boolean | null;
+    /** partial_data rows: the values shown are the highest / lowest on file */
+    extreme?: "highest" | "lowest" | null;
   } | null;
+  /** number rows only */
+  coverage?: { a: RowCoverage; b: RowCoverage } | null;
   /** the side with the lower price / longer range / higher DC peak / quicker time, on comparable rows only */
   highlight: "a" | "b" | null;
   text: string | null;
@@ -544,6 +558,8 @@ export type ChangeStatus =
   | "unchanged"
   | "changed"
   | "not_comparable"
+  /** figure on file for only some trims on a side: both values shown, not compared (see `change.reason`) */
+  | "partial_data"
   | "missing_older"
   | "missing_newer"
   | "info"
@@ -578,7 +594,13 @@ export interface ChangeRow {
     added?: (string | number)[] | null;
     removed?: (string | number)[] | null;
     basis_unknown?: boolean | null;
+    /** partial_data rows: the values shown are the highest / lowest on file */
+    extreme?: "highest" | "lowest" | null;
   } | null;
+  /** number rows only */
+  coverage?: { older: RowCoverage; newer: RowCoverage } | null;
+  /** set when an extreme is compared between one matched pair of trims (the label already names them) */
+  matched_trims?: { older: VariantRef; newer: VariantRef; match: string; name: string } | null;
   qualifier: string | null;
   text: string | null;
 }
@@ -631,4 +653,98 @@ export interface CatalogChangesResponse {
   notes: string[] | null;
   sources: CatalogSource[] | null;
   updated_at: string | null;
+}
+
+// ---- what-changed index (`/catalog/changes?market=&limit=&indexable=`)
+
+export interface ChangesIndexSide {
+  value: number | string | (string | number)[] | null;
+  unit: string | null;
+  model_year: number | null;
+  variant: VariantRef | null;
+}
+
+export interface ChangesIndexRow {
+  key: string;
+  label: string | null;
+  /** e.g. "US, EPA" (may be "") */
+  qualifier: string | null;
+  /** numeric direction: for 0-60 "decreased" means quicker; show `text` for the wording */
+  status: ChangeStatus | null;
+  older: ChangesIndexSide | null;
+  newer: ChangesIndexSide | null;
+  delta: number | null;
+  unit: string | null;
+  text: string | null;
+}
+
+export interface ChangesIndexItem {
+  path: string;
+  indexable: boolean | null;
+  make: MakeRef;
+  model: { slug: string; name: string | null; path: string; status: CatalogStatus | null };
+  display_name: string | null;
+  relation: "refresh" | "new_generation" | string | null;
+  older: { slug: string; name: string | null; years_text: string | null; start_year: number | null };
+  newer: {
+    slug: string;
+    name: string | null;
+    years_text: string | null;
+    start_year: number | null;
+    status: CatalogStatus | null;
+    image: CatalogImageData | null;
+    description: string | null;
+  };
+  market: string | null;
+  comparable_facts: number | null;
+  /** up to 3 of the largest comparable changes, topped up with `unchanged` rows */
+  top_rows: ChangesIndexRow[] | null;
+  summary: string[] | null;
+  updated_at: string | null;
+}
+
+export interface CatalogChangesIndexResponse {
+  market: string | null;
+  indexable: boolean | null;
+  count: number;
+  items: ChangesIndexItem[];
+}
+
+// ---- price watch (`/catalog/price-changes?market=US&direction=down|up&limit=`)
+
+export interface PriceChangeItem {
+  rank: number;
+  model: {
+    key: string;
+    slug: string;
+    name: string | null;
+    display_name: string | null;
+    path: string;
+    make: { slug: string; name: string | null; path: string };
+    image: CatalogImageData | null;
+  };
+  generation: { slug: string; name: string | null; path: string; status: CatalogStatus | null; is_default: boolean | null };
+  variant: { id: number | null; slug: string; name: string | null; path: string; status: CatalogStatus | null };
+  /** car and trim as one name, e.g. "Lexus RZ 300e FWD" */
+  label: string | null;
+  older: { model_year: number | null; price: number | null };
+  newer: { model_year: number | null; price: number | null };
+  currency: string | null;
+  basis: string | null;
+  basis_text: string | null;
+  change: { amount: number | null; percent: number | null };
+  /** false: this trim is no longer sold */
+  still_sold: boolean | null;
+  text: string | null;
+}
+
+export interface CatalogPriceChangesResponse {
+  market: string;
+  direction: "down" | "up";
+  rule: string | null;
+  count: number;
+  skipped_basis_change: number | null;
+  skipped_currency_change: number | null;
+  notes: string[] | null;
+  items: PriceChangeItem[];
 }

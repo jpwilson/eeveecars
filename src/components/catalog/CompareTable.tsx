@@ -37,6 +37,7 @@ export function compareText(row: CompareRow): string | null {
     case "different":
       return "Different";
     case "not_comparable":
+    case "partial_data": // on file for only some trims: both values shown, the reason line says why
       return "Not compared";
     default:
       return null;
@@ -147,6 +148,7 @@ export default function CompareTable({ rows, nameA, nameB }: Props) {
         const status = r.compare?.status;
         const reason = r.compare?.reason;
         const label = HIGHLIGHT_LABEL[r.key] ?? null;
+        const hl = status === "partial_data" ? null : r.highlight; // never a highlight on a row that is not compared
         return (
           <Fragment key={`${r.key}-${i}`}>
             <Grid
@@ -170,7 +172,7 @@ export default function CompareTable({ rows, nameA, nameB }: Props) {
                 minW={0}
               >
                 <Box minW={0}>
-                  <Text fontSize="sm" fontWeight="600">
+                  <Text fontSize="sm" fontWeight="600" overflowWrap="anywhere">
                     {r.label ?? r.key}
                   </Text>
                   {r.qualifier && (
@@ -183,8 +185,8 @@ export default function CompareTable({ rows, nameA, nameB }: Props) {
                   <Chip row={r} />
                 </Box>
               </Box>
-              <Cell side={r.a} missing={status === "missing_a"} highlight={r.highlight === "a"} label={label} />
-              <Cell side={r.b} missing={status === "missing_b"} highlight={r.highlight === "b"} label={label} />
+              <Cell side={r.a} missing={status === "missing_a"} highlight={hl === "a"} label={label} />
+              <Cell side={r.b} missing={status === "missing_b"} highlight={hl === "b"} label={label} />
               <Box display={{ base: "none", md: "block" }} px={2} pt={1.5}>
                 <Chip row={r} />
               </Box>

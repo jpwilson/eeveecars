@@ -43,6 +43,7 @@ export function changeText(row: ChangeRow): string | null {
       return parts.length ? parts.join(", ") : "Changed";
     }
     case "not_comparable":
+    case "partial_data": // on file for only some trims: both values shown, the reason line says why
       return "Not compared";
     default:
       return null;
@@ -150,7 +151,8 @@ export default function ChangesTable({ rows, olderName, newerName, compact = fal
             >
               <Box gridColumn={{ base: "1 / -1", md: "auto" }} display="flex" justifyContent="space-between" gap={2} minW={0}>
                 <Box minW={0}>
-                  <Text fontSize="sm" fontWeight="600">
+                  {/* a trim-specific label ("Quickest 0–60 mph (Performance AWD / Performance)") must wrap at 390 px */}
+                  <Text fontSize="sm" fontWeight="600" overflowWrap="anywhere">
                     {r.label ?? r.key}
                   </Text>
                   {r.qualifier && (
