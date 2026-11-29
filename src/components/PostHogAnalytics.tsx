@@ -19,6 +19,10 @@ if (POSTHOG_KEY && !isInitialized) {
     capture_pageview: false,
     capture_pageleave: true,
     autocapture: false,
+    // PostHog drops events from automated browsers (navigator.webdriver, headless UA).
+    // Only the test-only flag in src/home/homeState.ts turns that filter off.
+    opt_out_useragent_filter:
+      typeof window !== "undefined" && window.__EVL_TEST_ALLOW_WEBDRIVER_TRACKING__ === true,
   });
   
   // Register super property to distinguish this app from others in the shared project

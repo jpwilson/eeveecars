@@ -14,6 +14,8 @@
     "seo:render": "node scripts/render-prerender.mjs",
     "seo:check": "node scripts/check-seo.mjs",
     "test:buy": "node --test --experimental-strip-types tests/buyMath.test.ts",
+    "test:home": "node --test --experimental-strip-types \"tests/home/*.test.ts\"",
+    "test:finder": "node --test --experimental-strip-types tests/home/finderFilter.test.ts",
     "seo:indexnow": "node scripts/indexnow.mjs"
   },
   "dependencies": {

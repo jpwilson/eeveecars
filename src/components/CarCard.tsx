@@ -49,9 +49,11 @@ function cardFigures(car: Car) {
 
 interface Props {
   car: Car;
+  /** called when the card's link is followed (home views: home_card_clicked) */
+  onOpen?: () => void;
 }
 
-const CarCard = ({ car }: Props) => {
+const CarCard = ({ car, onOpen }: Props) => {
   const {
     isCompareMode,
     isCarSelected,
@@ -258,7 +260,9 @@ const CarCard = ({ car }: Props) => {
 
   return (
     <Box role="group">
-      <Link to={car.catalog?.path ?? `/model_detail/${car.make_model_slug}`}>{cardContent}</Link>
+      <Link to={car.catalog?.path ?? `/model_detail/${car.make_model_slug}`} onClick={onOpen}>
+        {cardContent}
+      </Link>
     </Box>
   );
 };

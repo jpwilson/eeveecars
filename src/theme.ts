@@ -1,4 +1,9 @@
 import { extendTheme, ThemeConfig } from "@chakra-ui/react";
+import { EVL_TOKENS } from "./home/tokens";
+
+// The home views' tokens (src/home/tokens.css), for Chakra code: colour `evl.greenInk`,
+// radius `evlCard`, etc.
+const T = EVL_TOKENS;
 
 const config: ThemeConfig = {
   initialColorMode: "light",
@@ -20,6 +25,25 @@ const theme = extendTheme({
       800: "#0a4c23",
       900: "#062f16",
     },
+    evl: {
+      green: T["--evl-green"],
+      greenInk: T["--evl-green-ink"],
+      greenSoft: T["--evl-green-soft"],
+      ink: T["--evl-ink"],
+      ink2: T["--evl-ink-2"],
+      muted: T["--evl-muted"],
+      hairline: T["--evl-hairline"],
+      hairline2: T["--evl-hairline-2"],
+      bg: T["--evl-bg"],
+      bgSoft: T["--evl-bg-soft"],
+    },
+  },
+  radii: {
+    evlCard: T["--evl-r-card"],
+    evlPill: T["--evl-r-pill"],
+  },
+  sizes: {
+    evlMax: T["--evl-max"],
   },
   styles: {
     global: (props: { colorMode: string }) => ({

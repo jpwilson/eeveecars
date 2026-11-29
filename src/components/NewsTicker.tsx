@@ -144,6 +144,7 @@ const NewsTicker = () => {
               transition="color 0.2s"
               onClick={() => track("external_link_clicked", {
                 link_type: "news",
+                view: "lineup", // the ticker is only on the Lineup home view
                 title: item.title,
                 destination: item.link,
               })}

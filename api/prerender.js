@@ -1851,7 +1851,8 @@ async function buildComparePage(pair) {
     const missing = r.compare && r.compare.status === `missing_${which}`;
     const text = missing ? null : sideText(side);
     if (!text) return `<td>Not on file</td>`;
-    const hl = r.highlight === which && HIGHLIGHT_TEXT[r.key] ? ` <strong>(${HIGHLIGHT_TEXT[r.key]})</strong>` : "";
+    const shown = r.compare && r.compare.status === "partial_data" ? null : r.highlight; // not compared: never highlighted
+    const hl = shown === which && HIGHLIGHT_TEXT[r.key] ? ` <strong>(${HIGHLIGHT_TEXT[r.key]})</strong>` : "";
     return `<td>${esc(text)}${hl}${sideNote(side)}</td>`;
   };
   const rowsHtml = rows.length
@@ -1859,7 +1860,9 @@ async function buildComparePage(pair) {
   <table><tr><th></th><th>${esc(nameA)}</th><th>${esc(nameB)}</th></tr>${rows
     .map(
       (r) =>
-        `<tr><th>${esc(r.label || r.key)}${r.qualifier ? `<br><small>${esc(r.qualifier)}</small>` : ""}</th>${cell(r, "a")}${cell(r, "b")}</tr>${
+        `<tr><th>${esc(r.label || r.key)}${r.qualifier ? `<br><small>${esc(r.qualifier)}</small>` : ""}${
+          r.compare && ["partial_data", "not_comparable"].includes(r.compare.status) ? `<br><small>Not compared</small>` : ""
+        }</th>${cell(r, "a")}${cell(r, "b")}</tr>${
           r.compare && r.compare.reason ? `<tr><td colspan="3"><small>${esc(r.compare.reason)}</small></td></tr>` : ""
         }`
     )

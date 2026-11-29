@@ -1,5 +1,6 @@
 import ReactGA from "react-ga4";
 import posthog from "posthog-js";
+import { track as vercelTrack } from "@vercel/analytics";
 
 /**
  * Unified analytics helper that sends events to both GA4 and PostHog.
@@ -13,9 +14,21 @@ import posthog from "posthog-js";
  *  - model_viewed          (engagement)
  *  - filter_used           (engagement)
  *  - external_link_clicked (conversion tracking)
+ * Home-views experiment events (home_view_*, home_card_clicked, home_search_used,
+ * home_compare_used, check_price_clicked): see POSTHOG_SETUP.md, sent via src/home/track.ts.
  * Never throws — analytics must not break the product.
  */
-export const track = (name: string, params?: Record<string, unknown>) => {
+export interface TrackOptions {
+  /** Send to PostHog immediately with `sendBeacon` (events fired while the page is being left). */
+  beacon?: boolean;
+  /**
+   * Also send to Vercel Web Analytics with these properties (at most two strings: the
+   * plan's limit). PostHog stays the source of truth.
+   */
+  vercel?: Record<string, string>;
+}
+
+export const track = (name: string, params?: Record<string, unknown>, options?: TrackOptions) => {
   try {
     ReactGA.event(name, params);
   } catch {
@@ -23,7 +36,36 @@ export const track = (name: string, params?: Record<string, unknown>) => {
   }
 
   try {
-    posthog.capture(name, params);
+    if (options?.beacon) posthog.capture(name, params, { transport: "sendBeacon", send_instantly: true });
+    else posthog.capture(name, params);
+  } catch {
+    /* no-op */
+  }
+
+  if (options?.vercel) {
+    try {
+      vercelTrack(name, options.vercel);
+    } catch {
+      /* no-op */
+    }
+  }
+};
+
+/**
+ * Super properties: sent with every later PostHog event from this browser. Never person
+ * properties (the project uses `person_profiles: "identified_only"`).
+ */
+export const register = (properties: Record<string, unknown>) => {
+  try {
+    posthog.register(properties);
+  } catch {
+    /* no-op */
+  }
+};
+
+export const unregister = (property: string) => {
+  try {
+    posthog.unregister(property);
   } catch {
     /* no-op */
   }

@@ -8,12 +8,12 @@ import {
 } from "react-router-dom";
 
 import RootLayout from "../layouts/RootLayout";
-import HomePage from "../pages/HomePage";
+import HomeShell from "../home/HomeShell";
 import NotFoundPage from "../pages/NotFoundPage";
 import LegacyRedirect from "./catalog/LegacyRedirect";
 
-// Route-level code splitting: HomePage stays eager (the landing view);
-// everything else loads on demand, keeping the main chunk small.
+// Route-level code splitting: the home shell stays eager (header + tabs; each of the four
+// home views is its own lazy chunk, see src/home/views.ts); everything else loads on demand.
 const CarDetail = lazy(() => import("../pages/CarDetailPage"));
 const Layouts = lazy(() => import("../pages/Layouts"));
 const ModelDetails = lazy(() => import("./ModelDetails"));
@@ -44,7 +44,7 @@ const GenerationChangesPage = lazy(() => import("../pages/catalog/GenerationChan
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route path="/" element={<RootLayout />} errorElement={<NotFoundPage />}>
-      <Route index element={<HomePage />} />
+      <Route index element={<HomeShell />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/cars" element={<AllCarsPage />} />
       <Route path="/make" element={<MakesIndexPage />} />

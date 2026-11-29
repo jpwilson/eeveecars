@@ -4,6 +4,7 @@ import catalogClient from "../services/catalog-client";
 import {
   CatalogAlternativesResponse,
   CatalogBestResponse,
+  CatalogChangesIndexResponse,
   CatalogChangesResponse,
   CatalogComparePairsResponse,
   CatalogCompareResponse,
@@ -13,6 +14,7 @@ import {
   CatalogMeta,
   CatalogModelResponse,
   CatalogModelsResponse,
+  CatalogPriceChangesResponse,
   CatalogVariantResponse,
   ResolveResponse,
 } from "../types/catalog";
@@ -258,6 +260,41 @@ export function useCatalogMeta() {
   return useQuery({
     queryKey: ["catalog", "meta"],
     queryFn: ({ signal }) => get<CatalogMeta>("/catalog/meta", undefined, signal),
+    retry,
+    staleTime: 30 * 60 * 1000,
+  });
+}
+
+/**
+ * Index of what-changed pairs (`/catalog/changes`): indexable pairs only by default; with
+ * `market`, only pairs whose default market is that market; newest version first.
+ */
+export function useCatalogChangesIndex(query: { market?: string; limit?: number; indexable?: boolean } = {}) {
+  const params: Record<string, unknown> = {};
+  if (query.market) params.market = query.market;
+  if (query.limit) params.limit = query.limit;
+  if (query.indexable !== undefined) params.indexable = query.indexable;
+  return useQuery({
+    queryKey: ["catalog", "changes-index", params],
+    queryFn: ({ signal }) => get<CatalogChangesIndexResponse>("/catalog/changes", params, signal),
+    retry,
+    staleTime: 30 * 60 * 1000,
+  });
+}
+
+/**
+ * Price watch (`/catalog/price-changes`): list-price cuts (`down`) or rises (`up`) between
+ * consecutive priced model years of the same trim, same currency and price basis only.
+ */
+export function useCatalogPriceChanges(query: { market?: string; direction?: "down" | "up"; limit?: number } = {}) {
+  const params: Record<string, unknown> = {
+    market: query.market ?? "US",
+    direction: query.direction ?? "down",
+    ...(query.limit ? { limit: query.limit } : {}),
+  };
+  return useQuery({
+    queryKey: ["catalog", "price-changes", params],
+    queryFn: ({ signal }) => get<CatalogPriceChangesResponse>("/catalog/price-changes", params, signal),
     retry,
     staleTime: 30 * 60 * 1000,
   });
