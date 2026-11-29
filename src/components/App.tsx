@@ -8,12 +8,12 @@ import {
 } from "react-router-dom";
 
 import RootLayout from "../layouts/RootLayout";
-import HomePage from "../pages/HomePage";
+import HomeShell from "../home/HomeShell";
 import NotFoundPage from "../pages/NotFoundPage";
 import LegacyRedirect from "./catalog/LegacyRedirect";
 
-// Route-level code splitting: HomePage stays eager (the landing view);
-// everything else loads on demand, keeping the main chunk small.
+// Route-level code splitting: the home shell stays eager (header + tabs; each of the four
+// home views is its own lazy chunk, see src/home/views.ts); everything else loads on demand.
 const CarDetail = lazy(() => import("../pages/CarDetailPage"));
 const Layouts = lazy(() => import("../pages/Layouts"));
 const ModelDetails = lazy(() => import("./ModelDetails"));
@@ -30,6 +30,8 @@ const TermsPage = lazy(() => import("../pages/TermsPage"));
 const AdvertisePage = lazy(() => import("../pages/AdvertisePage"));
 const ComparePage = lazy(() => import("../pages/ComparePage"));
 const BestPage = lazy(() => import("../pages/BestPage"));
+const CompareIndexPage = lazy(() => import("../pages/CompareIndexPage"));
+const BestIndexPage = lazy(() => import("../pages/BestIndexPage"));
 // Catalog pages (make → model → generation → variant) and the browse page
 const AllCarsPage = lazy(() => import("../pages/AllCarsPage"));
 const MakesIndexPage = lazy(() => import("../pages/catalog/MakesIndexPage"));
@@ -42,7 +44,7 @@ const GenerationChangesPage = lazy(() => import("../pages/catalog/GenerationChan
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route path="/" element={<RootLayout />} errorElement={<NotFoundPage />}>
-      <Route index element={<HomePage />} />
+      <Route index element={<HomeShell />} />
       <Route path="/about" element={<AboutPage />} />
       <Route path="/cars" element={<AllCarsPage />} />
       <Route path="/make" element={<MakesIndexPage />} />
@@ -77,7 +79,9 @@ const router = createBrowserRouter(
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/advertise" element={<AdvertisePage />} />
       <Route path="/advertize" element={<Navigate to="/advertise" replace />} />
+      <Route path="/compare" element={<CompareIndexPage />} />
       <Route path="/compare/:pair" element={<ComparePage />} />
+      <Route path="/best" element={<BestIndexPage />} />
       <Route path="/best/:criteria" element={<BestPage />} />
       <Route path="/layout_test" element={<Layouts />} />
       <Route path="*" element={<NotFoundPage />} />

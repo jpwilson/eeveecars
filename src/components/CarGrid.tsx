@@ -5,6 +5,7 @@ import CarCard from "./CarCard";
 import CarCardSkeleton from "./CarCardSkeleton";
 import CarCardContainer from "./CarCardContainer";
 import { CatalogMakeSummary } from "../types/catalog";
+import { Car } from "../hooks/useCars";
 import { popularityRank } from "../data/popularity";
 
 import { FaSadTear } from "react-icons/fa";
@@ -18,6 +19,8 @@ interface Props {
   searchTerm: string;
   showDiscontinuedCars?: boolean;
   showComingSoonCars?: boolean;
+  /** a card's link was followed; `position` is 1-based in the sorted grid */
+  onCardOpen?: (car: Car, position: number) => void;
 }
 
 const CarGrid = ({
@@ -28,6 +31,7 @@ const CarGrid = ({
   searchTerm,
   showDiscontinuedCars,
   showComingSoonCars,
+  onCardOpen,
 }: Props) => {
   const { data, error, isLoading } = useHomeCars(
     market,
@@ -116,9 +120,9 @@ const CarGrid = ({
             />{" "}
           </Flex>
         )}
-        {sortedData.map((car) => (
+        {sortedData.map((car, i) => (
           <CarCardContainer key={car.make_model_slug}>
-            <CarCard car={car} />
+            <CarCard car={car} onOpen={onCardOpen ? () => onCardOpen(car, i + 1) : undefined} />
           </CarCardContainer>
         ))}
       </SimpleGrid>

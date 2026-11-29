@@ -15,7 +15,7 @@ import {
 import { FaSadTear, FaSortUp, FaSortDown, FaSort } from "react-icons/fa";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { SelectedFeature } from "../hooks/useCars";
+import { Car, SelectedFeature } from "../hooks/useCars";
 import useHomeCars from "../hooks/useHomeCars";
 import { CatalogMakeSummary } from "../types/catalog";
 import { formatMoney, formatRangeFigure, formatYears, modelDisplayName, num } from "../utils/catalogFormat";
@@ -28,6 +28,10 @@ interface Props {
   searchTerm: string;
   showDiscontinuedCars?: boolean;
   showComingSoonCars?: boolean;
+  /** a row's link was followed; `position` is 1-based in the sorted table */
+  onRowOpen?: (car: Car, position: number) => void;
+  /** a column header changed the sort ("{field}_{asc|desc}") */
+  onSortChange?: (value: string) => void;
 }
 
 type SortField =
@@ -39,7 +43,16 @@ type SortField =
 
 type SortDir = "asc" | "desc";
 
-const CarTable = ({ market, selectedMake, selectedFeatures, searchTerm, showDiscontinuedCars, showComingSoonCars }: Props) => {
+const CarTable = ({
+  market,
+  selectedMake,
+  selectedFeatures,
+  searchTerm,
+  showDiscontinuedCars,
+  showComingSoonCars,
+  onRowOpen,
+  onSortChange,
+}: Props) => {
   const { data, error, isLoading } = useHomeCars(
     market,
     selectedMake,
@@ -73,12 +86,10 @@ const CarTable = ({ market, selectedMake, selectedFeatures, searchTerm, showDisc
   const linkColor = useColorModeValue("#16a34a", "#4ec77f");
 
   const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir(sortDir === "asc" ? "desc" : "asc");
-    } else {
-      setSortField(field);
-      setSortDir(field === "name" ? "asc" : "desc");
-    }
+    const dir: SortDir = sortField === field ? (sortDir === "asc" ? "desc" : "asc") : field === "name" ? "asc" : "desc";
+    setSortField(field);
+    setSortDir(dir);
+    onSortChange?.(`${field}_${dir}`);
   };
 
   const getSortIcon = (field: SortField) => {
@@ -211,12 +222,15 @@ const CarTable = ({ market, selectedMake, selectedFeatures, searchTerm, showDisc
             </Tr>
           </Thead>
           <Tbody>
-            {sortedData.map((car) => {
+            {sortedData.map((car, i) => {
               const m = car.catalog;
               return (
                 <Tr key={car.make_model_slug} _hover={{ bg: rowHoverBg }} transition="background 0.15s">
                   <Td borderColor={borderColor}>
-                    <Link to={m?.path ?? `/model_detail/${car.make_model_slug}`}>
+                    <Link
+                      to={m?.path ?? `/model_detail/${car.make_model_slug}`}
+                      onClick={onRowOpen ? () => onRowOpen(car, i + 1) : undefined}
+                    >
                       <Text color={linkColor} fontWeight="600" fontSize="sm" _hover={{ textDecoration: "underline" }}>
                         {modelDisplayName(car.make_name, car.model)}
                       </Text>

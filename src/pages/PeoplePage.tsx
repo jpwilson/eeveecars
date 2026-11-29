@@ -153,7 +153,7 @@ function PeoplePage() {
 
   return (
     <Box>
-      <NavBar onSearch={() => {}} />
+      <NavBar />
       <Box padding={5}>
         <Heading as="h1" size="xl" marginBottom={5}>
           People in EV Industry

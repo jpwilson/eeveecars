@@ -1,4 +1,5 @@
-import { ReactNode, useMemo, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   Box,
   Button,
@@ -35,10 +36,14 @@ import {
 } from "../../utils/buyMath";
 import { formatPartialDate, marketLabel, num, priceBasisLabel } from "../../utils/catalogFormat";
 import { track } from "../../utils/analytics";
+import { homeAttribution } from "../../home/track";
+import { trackingAllowed } from "../../home/homeState";
 
 type Props = Omit<BuyInput, "market" | "trim"> & {
   /** label for analytics: "model" or "variant" page */
   page: "model" | "variant";
+  /** the model's catalog key ("tesla/model-3"): check_price_clicked + home-view attribution */
+  modelKey?: string | null;
 };
 
 /** Money with a fixed number of decimals, in the value's own currency. */
@@ -329,6 +334,15 @@ export default function BuyBlock(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.trims, props.model, props.make, props.displayName, props.preferredMarket, props.preferredTrim, market, trim]
   );
+  // Home views link to `{model path}#buy`: scroll here once the block is on the page.
+  const { hash } = useLocation();
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!block || hash !== "#buy" || scrolled.current) return;
+    scrolled.current = true;
+    document.getElementById("buy")?.scrollIntoView({ block: "start" });
+  }, [block, hash]);
+
   if (!block) return null;
   const { link } = block;
   const hasFigures = !!(block.payment || block.charging || block.chargingNote);
@@ -336,7 +350,13 @@ export default function BuyBlock(props: Props) {
   const trimName = block.trims.find((t) => t.slug === block.trim)?.name;
 
   return (
-    <GlassCard as="section" aria-label="Before you buy" p={{ base: 4, md: 5 }}>
+    <GlassCard
+      as="section"
+      id="buy"
+      scrollMarginTop="80px"
+      aria-label="Before you buy"
+      p={{ base: 4, md: 5 }}
+    >
       <VStack align="stretch" spacing={3}>
         <Flex justify="space-between" align={{ base: "stretch", md: "center" }} gap={3} direction={{ base: "column", md: "row" }}>
           <Heading as="h2" size="md">
@@ -354,14 +374,30 @@ export default function BuyBlock(props: Props) {
                 size="md"
                 w={{ base: "100%", md: "auto" }}
                 rightIcon={<ExternalLinkIcon />}
-                onClick={() =>
+                onClick={() => {
                   track("external_link_clicked", {
                     link_type: link.kind === "make" ? "make_site" : "model_page",
                     placement: `buy_block_${props.page}`,
                     model: props.displayName,
                     destination: link.href,
-                  })
-                }
+                  });
+                  if (!trackingAllowed()) return;
+                  // Credited to a home view when the visitor came from one (same model, < 30 min).
+                  const from = homeAttribution(props.modelKey);
+                  track(
+                    "check_price_clicked",
+                    {
+                      page: props.page,
+                      model_key: props.modelKey ?? null,
+                      link_kind: link.kind,
+                      destination_domain: link.domain,
+                      market: block.market,
+                      attributed_view: from?.view ?? null,
+                      attributed_section: from?.section ?? null,
+                    },
+                    { vercel: { view: from?.view ?? "none", page: props.page } }
+                  );
+                }}
               >
                 {link.label}
               </Button>

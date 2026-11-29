@@ -14,13 +14,21 @@ import { useHomeCatalog } from "../hooks/useHomeCars";
 import { popularityRank } from "../data/popularity";
 import CarCard from "./CarCard";
 import { track } from "../utils/analytics";
+import { Car } from "../hooks/useCars";
 
 /**
  * "Top Picks": the homepage's featured slot. Editorial (the most popular
  * models on sale in the selected market, with a photo); designed to become the
  * paid Featured Vehicle placement sold on /advertise.
  */
-export default function FeaturedRow({ market }: { market: string }) {
+export default function FeaturedRow({
+  market,
+  onCardOpen,
+}: {
+  market: string;
+  /** a pick's link was followed (1-based position) */
+  onCardOpen?: (car: Car, position: number) => void;
+}) {
   const { cars, isLoading } = useHomeCatalog(market);
   const subText = useColorModeValue("gray.600", "gray.400");
 
@@ -61,20 +69,20 @@ export default function FeaturedRow({ market }: { market: string }) {
           fontSize="xs"
           color={subText}
           _hover={{ color: "green.500" }}
-          onClick={() => track("sponsor_spot_click", { location: "home_featured" })}
+          onClick={() => track("sponsor_spot_click", { location: "home_featured", view: "lineup" })}
         >
           Sponsor this spot →
         </ChakraLink>
       </HStack>
       <SimpleGrid columns={3} spacing={4} display={{ base: "none", md: "grid" }}>
-        {picks.map((car) => (
+        {picks.map((car, i) => (
           <Box
             key={car.make_model_slug}
             onClickCapture={() =>
-              track("featured_card_click", { slug: car.make_model_slug })
+              track("featured_card_click", { slug: car.make_model_slug, view: "lineup" })
             }
           >
-            <CarCard car={car} />
+            <CarCard car={car} onOpen={onCardOpen ? () => onCardOpen(car, i + 1) : undefined} />
           </Box>
         ))}
       </SimpleGrid>
